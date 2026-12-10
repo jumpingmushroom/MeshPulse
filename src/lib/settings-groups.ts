@@ -59,7 +59,7 @@ export const THRESHOLDS: Group[] = [
 	] },
 	{ title: 'Links and routes', rows: [
 		row('Weak link', '24-hour average link quality.', 'Below', f('lqiWeak', 'Weak link below', 'LQI'), 'clears above', f('lqiWeakClear', 'Weak link clears above', 'LQI')),
-		row('Degrading link', "Compared with the device's own normal.",
+		row('Degrading link', "48-hour average compared with the device's own normal, after any drop across the whole mesh; the drop must also be 3 times the device's usual day-to-day spread.",
 			'At', f('lqiDegradePct', 'Link degrading at', '% below normal'), 'recovered within', f('lqiRecoverPct', 'Link recovered within', '% of normal')),
 		row('Route failures', 'Commands to one device that fail.',
 			'Warn at', f('routeFailWarn', 'Route failures warning at', 'per 24 h'), 'critical at', f('routeFailCrit', 'Route failures critical at', 'per 24 h'),

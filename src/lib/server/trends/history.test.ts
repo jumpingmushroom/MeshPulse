@@ -10,15 +10,15 @@ const row = (ieee: string, ago: number, lqiAvg: number | null) =>
 	({ ieee, hour: at(ago), lqiMin: null, lqiAvg, lqiMax: null, batteryMin: null, voltageMin: null, msgCount: 1, msgPeak: null });
 
 describe('loadHistory', () => {
-	it('loads last 24 h ascending and all baselines', () => {
+	it('loads last 48 h ascending and all baselines', () => {
 		const db = openDb(':memory:');
-		db.insert(samplesHourly).values([row('0x1', 1, 80), row('0x1', 25, 10), row('0x1', 24, 70), row('0x2', 3, null), row('0x1', 5, 90)]).run();
+		db.insert(samplesHourly).values([row('0x1', 1, 80), row('0x1', 49, 10), row('0x1', 48, 70), row('0x2', 3, null), row('0x1', 5, 90)]).run();
 		db.insert(baselines).values([
 			{ ieee: '0x1', metric: 'lqi_mean', value: 85, days: 4, computedAt: NOW },
 			{ ieee: '', metric: 'route_errors_hourly', value: 0.5, days: 7, computedAt: NOW }
 		]).run();
 		const h = loadHistory(db, NOW);
-		const { ieee: _i, ...r } = row('0x1', 24, 70);
+		const { ieee: _i, ...r } = row('0x1', 48, 70);
 		expect(h.hourly.get('0x1')).toEqual([r, { ...r, hour: at(5), lqiAvg: 90 }, { ...r, hour: at(1), lqiAvg: 80 }]);
 		expect(h.hourly.get('0x2')).toHaveLength(1);
 		expect(baselineOf(h, '0x1', 'lqi_mean')).toEqual({ value: 85, days: 4 });

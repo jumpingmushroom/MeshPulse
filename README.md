@@ -153,7 +153,7 @@ These rules work from hourly rollups of link quality, battery, and message count
 | Rule | Raises an issue when | Defaults |
 | --- | --- | --- |
 | Weak link (`lqi.weak`) | The 24-hour average link quality (LQI) is low. Never Critical. | Below 30 |
-| Degrading link (`lqi.degrading`) | The 24-hour average is below the device's own 7-day baseline. | 25% below |
+| Degrading link (`lqi.degrading`) | The 48-hour average is below the device's own 7-day baseline, by more than any drop across the whole mesh and by more than 3 times its usual day-to-day spread. | 25% below |
 | Route failures (`route.failures`) | Commands to a device fail. Failed availability pings and commands sent while the device is offline don't count for a single device. | 5 in 24 hours: Warning; 20: Critical |
 | Network route errors (`network.route_errors`) | Route errors across the network exceed the normal hourly rate. | More than 3 times normal and at least 10 per hour |
 | Battery forecast (`battery.forecast`) | The battery is forecast to reach 10% soon. Shown in the interface only; it never notifies. Not for rechargeable devices. | 21 days |
