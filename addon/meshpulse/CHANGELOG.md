@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+- Fewer notifications:
+  - Degrading link judges the 48-hour average, ignores a drop that affects the whole mesh, and needs a drop well beyond the device's normal day-to-day variation. On a real mesh this cut degrading-link issues from about 200 to 8 in three weeks.
+  - A wave of rejoins across the network is now one network issue. Devices that rejoin during it no longer get their own rejoin issues when it ends.
+- The network rejoin message no longer says "0 devices rejoined" once the wave has passed.
+
 ## 0.5.0
 
 - New notification channel: Home Assistant, to phones through `notify` services.
