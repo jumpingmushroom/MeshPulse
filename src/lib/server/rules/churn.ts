@@ -31,10 +31,33 @@ export function onePerRejoin(evs: EventRow[]): EventRow[] {
 export const countRejoins = (evs: EventRow[], since: number, kind: string) =>
 	evs.filter((e) => e.ts >= since && e.kind === kind).reduce((n, e) => n + (kind === 'address_changed' ? Number(e.detail.delta) || 1 : 1), 0);
 
+/**
+ * Announces in a network-wide wave (some netChurnWindowMin window holding them has netChurnDevices+ devices announcing),
+ * and the most devices seen in one such window.
+ */
+export function waves(ctx: RuleContext): { events: Set<EventRow>; peak: number } {
+	const { settings: s } = ctx;
+	const evs = live(ctx, ['device_announce']);
+	const events = new Set<EventRow>();
+	let peak = 0;
+	for (let i = 0; i < evs.length; i++) {
+		const win = evs.slice(i).filter((e) => e.ts <= evs[i].ts + s.netChurnWindowMin * MIN);
+		const n = new Set(win.map((e) => e.ieee)).size;
+		if (n < s.netChurnDevices) continue;
+		peak = Math.max(peak, n);
+		for (const e of win) events.add(e);
+	}
+	return { events, peak };
+}
+
 export function rejoinChurn(ctx: RuleContext): Finding[] {
 	const { now, settings: s } = ctx;
 	const out: Finding[] = [];
-	for (const [ieee, all] of byDevice(live(ctx, ['device_announce', 'address_changed']))) {
+	const wave = waves(ctx).events;
+	// a network-wide wave (a power cut, routers restarting) is network.churn's one issue: its announces do not count per device
+	const own = live(ctx, ['device_announce', 'address_changed']).filter((e) => !wave.has(e) &&
+		!(e.kind === 'address_changed' && [...wave].some((w) => w.ieee === e.ieee && Math.abs(w.ts - e.ts) <= s.netChurnWindowMin * MIN)));
+	for (const [ieee, all] of byDevice(own)) {
 		const d = ctx.state.devices.get(ieee);
 		if (!d) continue;
 		const evs = onePerRejoin(all);
@@ -102,13 +125,15 @@ export function networkChurn(ctx: RuleContext): Finding[] {
 		? evs.some((e) => e.ts >= now - s.netChurnQuietH * H)
 		: recent.length >= s.netChurnDevices;
 	if (!bad) return [];
+	// held open after the wave: report the wave's size, not the (now few) recent devices
+	const count = Math.max(recent.length, waves(ctx).peak);
 	return [{
 		rule: 'network.churn',
 		ieee: null,
 		severity: 'warning',
-		summary: `${recent.length} devices rejoined the network within ${s.netChurnWindowMin} min`,
+		summary: `${count} devices rejoined the network within ${s.netChurnWindowMin} min`,
 		action: 'Check for a power cut or a router that restarted near these devices',
-		evidence: { devices: recent.length, windowMin: s.netChurnWindowMin, names: recent.slice(0, 10).map((i) => ctx.state.devices.get(i)?.friendlyName ?? i) }
+		evidence: { devices: count, windowMin: s.netChurnWindowMin, names: recent.slice(0, 10).map((i) => ctx.state.devices.get(i)?.friendlyName ?? i) }
 	}];
 }
 

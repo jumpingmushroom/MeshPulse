@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ctx, dev, DOOR, ev, H, HALL, LAMP, MIN, NOW, TEMP } from '../../../../tests/helpers/ctx';
 import { evaluate, newIssue, type IssueRow } from '../issues/lifecycle';
 import type { EventKind } from '../types';
-import { interviewFailed, networkChurn, rejoinChurn, deviceLeave } from './churn';
+import { interviewFailed, networkChurn, rejoinChurn, deviceLeave, waves } from './churn';
 import { evaluateRules, issueKey, restartGuard, type RuleContext } from './index';
 
 const at = (c: RuleContext, kind: EventKind, ieee: string | null, ts: number, detail: Record<string, unknown> = {}) => {
@@ -226,6 +226,33 @@ describe('network.churn', () => {
 		const ids = add(c, 6);
 		const { notes } = runs(c, 120, 1, (c, k) => { if (k < 6) at(c, 'device_announce', ids[k], c.now); });
 		expect(notes).toEqual(['network.churn|:open:warning', 'network.churn|:resolved:warning']);
+	});
+
+	it('held open after the wave, it still reports the wave size, never "0 devices"', () => {
+		const c = ctx();
+		for (const [i, ieee] of add(c, 6).entries()) at(c, 'device_announce', ieee, NOW - 40 * MIN - i * MIN);
+		c.open.add(issueKey('network.churn', null));
+		expect(networkChurn(c)[0].summary).toBe('6 devices rejoined the network within 15 min');
+	});
+
+	it('a wave is one issue: devices rejoining repeatedly inside it get no rejoin_churn of their own (5 Dec 2026)', () => {
+		const c = ctx();
+		const ids = add(c, 6);
+		// 6 devices rejoin over 14 min, the first one 8 times; then the mesh is quiet
+		const { notes } = runs(c, 24 * 60 / 5, 5, (c, k) => {
+			if (k > 2) return;
+			for (const [i, ieee] of ids.entries()) at(c, 'device_announce', ieee, c.now + i * MIN);
+			if (k === 0) for (let i = 0; i < 5; i++) at(c, 'device_announce', ids[0], c.now + i * 2 * MIN + 30_000);
+		});
+		expect(notes).toEqual(['network.churn|:open:warning', 'network.churn|:resolved:warning']);
+	});
+
+	it('a device churning on its own, outside a wave, still gets its own issue', () => {
+		const c = ctx();
+		announces(c, DOOR, 3, 40); // 1, 41 and 81 min ago
+		for (const [i, ieee] of add(c, 5).entries()) at(c, 'device_announce', ieee, NOW - 3 * H - i * MIN);
+		expect(rejoinChurn(c).map((f) => f.ieee)).toEqual([DOOR]);
+		expect(waves(c).peak).toBe(5);
 	});
 });
 
