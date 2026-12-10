@@ -70,11 +70,22 @@ export function computeBaselines(db: Db, now: number): void {
 	const out: (typeof baselines.$inferInsert)[] = [];
 	// days = whole days of hours with data, so a short history is not counted as several calendar days
 	const by = new Map<string, number[]>();
-	for (const r of hourly) if (r.lqiAvg !== null) by.set(r.ieee, [...(by.get(r.ieee) ?? []), r.lqiAvg]);
+	const perDay = new Map<string, Map<number, number[]>>();
+	for (const r of hourly) {
+		if (r.lqiAvg === null) continue;
+		by.set(r.ieee, [...(by.get(r.ieee) ?? []), r.lqiAvg]);
+		const d = perDay.get(r.ieee) ?? new Map<number, number[]>();
+		const k = Math.floor((r.hour - from) / D);
+		d.set(k, [...(d.get(k) ?? []), r.lqiAvg]);
+		perDay.set(r.ieee, d);
+	}
+	const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 	for (const [ieee, avgs] of by) {
 		const days = Math.floor(avgs.length / 24);
-		const mean = avgs.reduce((a, b) => a + b, 0) / avgs.length;
-		const sd = Math.sqrt(avgs.reduce((a, b) => a + (b - mean) ** 2, 0) / avgs.length);
+		const mean = avg(avgs);
+		// lqi_stddev: spread of the 24 h means (days with 12+ hours), the scale lqi.degrading judges a 24-48 h average on
+		const daily = [...perDay.get(ieee)!.values()].filter((h) => h.length >= 12).map(avg);
+		const sd = daily.length ? Math.sqrt(daily.reduce((a, b) => a + (b - mean) ** 2, 0) / daily.length) : 0;
 		out.push({ ieee, metric: 'lqi_mean', value: mean, days, computedAt: now },
 			{ ieee, metric: 'lqi_stddev', value: sd, days, computedAt: now });
 	}

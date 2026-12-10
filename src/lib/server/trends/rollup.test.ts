@@ -118,6 +118,17 @@ describe('computeBaselines', () => {
 		expect(get(db, IEEE, 'lqi_stddev')!.value).toBe(0);
 	});
 
+	it('lqi_stddev is the spread of daily means, not of hours', () => {
+		const { db } = setup();
+		const rows = [];
+		// hours swing 90/110, every day averages 100; the last of 7 days reads 72
+		for (let t = T - 8 * D, i = 0; t < T - D; t += H, i++) rows.push({ ieee: IEEE, hour: t, lqiAvg: t >= T - 2 * D ? 72 : i % 2 ? 90 : 110, msgCount: 1 });
+		db.insert(samplesHourly).values(rows).run();
+		computeBaselines(db, T);
+		expect(get(db, IEEE, 'lqi_mean')!.value).toBe(96);
+		expect(get(db, IEEE, 'lqi_stddev')!.value).toBeCloseTo(Math.sqrt((6 * 16 + 576) / 7));
+	});
+
 	it('lqi baseline days are whole days of hours with LQI data', () => {
 		const { db } = setup();
 		// 38 h spanning 3 calendar days, plus hours with only a message count

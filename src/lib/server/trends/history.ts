@@ -17,7 +17,7 @@ export interface HourlyRow {
 }
 
 export interface History {
-	/** last 24 complete hours per device, ascending */
+	/** last 48 complete hours per device, ascending */
 	hourly: Map<string, HourlyRow[]>;
 	/** keyed `${ieee}|${metric}`; network rows have ieee '' */
 	baselines: Map<string, { value: number; days: number }>;
@@ -25,7 +25,7 @@ export interface History {
 
 export function loadHistory(db: Db, now: number): History {
 	const hourly = new Map<string, HourlyRow[]>();
-	const rows = db.select().from(samplesHourly).where(gte(samplesHourly.hour, hourStart(now) - 24 * H)).orderBy(samplesHourly.hour).all();
+	const rows = db.select().from(samplesHourly).where(gte(samplesHourly.hour, hourStart(now) - 48 * H)).orderBy(samplesHourly.hour).all();
 	for (const { ieee, ...r } of rows) hourly.set(ieee, [...(hourly.get(ieee) ?? []), r]);
 	const b = db.select().from(baselines).all();
 	return { hourly, baselines: new Map(b.map((r) => [`${r.ieee}|${r.metric}`, { value: r.value, days: r.days }])) };

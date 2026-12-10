@@ -90,16 +90,45 @@ describe('lqi.degrading', () => {
 		expect(lqiDegrading(setup(LAMP, hours(5, 50), { baseline: base }))).toEqual([]);
 	});
 
-	it('recovers within 10%', () => {
-		const rows = (recent: number) => [...hours(12, 50, 13), ...hours(12, recent)];
+	it('recovers within 10% over the last 24 h', () => {
+		const rows = (recent: number) => [...hours(24, 50, 25), ...hours(24, recent)];
 		expect(lqiDegrading(setup(LAMP, rows(91), { open: 'lqi.degrading', baseline: base }))).toEqual([]);
 		expect(lqiDegrading(setup(LAMP, rows(89), { open: 'lqi.degrading', baseline: base }))).toHaveLength(1);
-		expect(lqiDegrading(setup(LAMP, hours(12, 50, 13), { open: 'lqi.degrading', baseline: base }))).toHaveLength(1);
+		expect(lqiDegrading(setup(LAMP, hours(24, 50, 25), { open: 'lqi.degrading', baseline: base }))).toHaveLength(1);
 		expect(lqiDegrading(setup(LAMP, [], { open: 'lqi.degrading', baseline: base }))).toEqual([]);
 	});
 
-	it('does not open while the last 12 h are already within 10%', () => {
-		expect(lqiDegrading(setup(LAMP, [...hours(12, 50, 13), ...hours(12, 91)], { baseline: base }))).toEqual([]);
+	it('does not open while the last 24 h are already within 10%', () => {
+		expect(lqiDegrading(setup(LAMP, [...hours(24, 50, 25), ...hours(24, 91)], { baseline: base }))).toEqual([]);
+	});
+
+	it('judges 48 h: a one-day dip does not open', () => {
+		// 48 h avg 87 is within 25%, though the last 24 h are at 74
+		expect(lqiDegrading(setup(LAMP, [...hours(24, 100, 25), ...hours(24, 74)], { baseline: base }))).toEqual([]);
+	});
+
+	it('the drop must also exceed 3 times the usual daily spread', () => {
+		const c = setup(LAMP, hours(48, 70), { baseline: base });
+		c.history.baselines.set(`${LAMP}|lqi_stddev`, { value: 11, days: 3 }); // 100 - 33 = 67
+		expect(lqiDegrading(c)).toEqual([]);
+		c.history.baselines.set(`${LAMP}|lqi_stddev`, { value: 9, days: 3 }); // 100 - 27 = 73
+		expect(lqiDegrading(c)[0].evidence).toMatchObject({ baselineSd: 9, meshShift: 1 });
+	});
+
+	it('discounts a mesh-wide drop once 5 devices have baselines', () => {
+		const c = ctx();
+		const ids = ['0xa1', '0xa2', '0xa3', '0xa4', LAMP];
+		for (const id of ids) {
+			if (!c.state.devices.has(id)) c.state.devices.set(id, { ...c.state.devices.get(LAMP)!, ieee: id, friendlyName: id });
+			c.history.baselines.set(`${id}|lqi_mean`, base);
+			c.history.hourly.set(id, hours(48, 70)); // the whole mesh is 30% down
+		}
+		expect(lqiDegrading(c)).toEqual([]);
+		c.history.hourly.set(LAMP, hours(48, 45)); // 45 is 36% below the mesh's 70
+		expect(lqiDegrading(c).map((f) => f.ieee)).toEqual([LAMP]);
+		c.state.devices.delete('0xa4'); // 4 devices: too few to tell a mesh shift from a local one
+		for (const id of ['0xa1', '0xa2', '0xa3']) c.history.hourly.set(id, hours(48, 70));
+		expect(lqiDegrading(c)).toHaveLength(4);
 	});
 });
 
@@ -145,8 +174,8 @@ describe('lqi rules through the lifecycle', () => {
 
 	it('a recovered degrading link resolves once and does not reopen', () => {
 		const base = { baseline: { value: 100, days: 3 } };
-		// 24 h avg 70.5 stays 25% below while the last 12 h (91) are within 10%
-		expect(replay(setup(LAMP, [...hours(12, 50, 13), ...hours(12, 50)], base), setup(LAMP, [...hours(12, 50, 13), ...hours(12, 91)], base)))
+		// 48 h avg 70.5 stays 25% below while the last 24 h (91) are within 10%
+		expect(replay(setup(LAMP, [...hours(24, 50, 25), ...hours(24, 50)], base), setup(LAMP, [...hours(24, 50, 25), ...hours(24, 91)], base)))
 			.toEqual(['lqi.degrading open', 'lqi.degrading resolved']);
 	});
 });
