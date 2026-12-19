@@ -15,7 +15,12 @@ let count = 0;
 client.on('connect', () => client.subscribe(`${base}/#`));
 // refused connections arrive as an AggregateError with an empty message
 client.on('error', (e) => console.error(e.message || (e as NodeJS.ErrnoException).code || String(e)));
-client.on('reconnect', () => console.error(`Reconnecting to ${process.env.MQTT_URL ?? 'default URL'}...`));
+// the URL may hold user:pass@: never log it raw
+const safeUrl = (raw: string | undefined) => {
+	if (!raw) return 'default URL';
+	try { const u = new URL(raw); u.username = ''; u.password = ''; return u.href.replace(/\/$/, ''); } catch { return raw.includes('@') ? 'the configured URL' : raw; }
+};
+client.on('reconnect', () => console.error(`Reconnecting to ${safeUrl(process.env.MQTT_URL)}...`));
 client.on('message', (topic, buf, packet) => {
 	const raw = buf.toString();
 	let payload: unknown = raw;

@@ -40,3 +40,8 @@ export function queryEvents(db: Db, knownIeees: ReadonlySet<string>, params: URL
 		.limit(PAGE_SIZE + 1).offset((page - 1) * PAGE_SIZE).all(); // one extra row tells us if a next page exists
 	return { ...base, rows: rows.slice(0, PAGE_SIZE), hasNext: rows.length > PAGE_SIZE };
 }
+
+/** A device's newest events with a display label (an unknown kind shows with spaces). */
+export const deviceEvents = (db: Db, ieee: string, limit: number) =>
+	db.select().from(events).where(eq(events.ieee, ieee)).orderBy(desc(events.ts), desc(events.id)).limit(limit).all()
+		.map((e) => ({ ...e, label: EVENT_KINDS[e.kind as EventKind] ?? e.kind.replaceAll('_', ' ') }));

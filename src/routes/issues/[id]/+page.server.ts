@@ -1,7 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
-import { and, desc, eq } from 'drizzle-orm';
-import { events, issues } from '../../../lib/server/db/schema';
-import { EVENT_KINDS } from '../../../lib/server/events-page';
+import { and, eq } from 'drizzle-orm';
+import { issues } from '../../../lib/server/db/schema';
+import { deviceEvents } from '../../../lib/server/events-page';
 import { getRuntime } from '../../../lib/server/runtime';
 import { deviceCharts } from '../../../lib/server/device-history';
 import { getSettings } from '../../../lib/server/settings';
@@ -33,8 +33,7 @@ export const load: PageServerLoad = ({ params }) => {
 		children: db.select({ id: issues.id, summary: issues.summary, state: issues.state }).from(issues).where(eq(issues.parentIssueId, issue.id)).all(),
 		device: device ? { name: device.friendlyName, ieee: device.ieee, mutedUntil: device.mutedUntil } : null,
 		canTurnOff: !!device && canIgnore(device, issue.rule) && !device.ignoreRules.includes(issue.rule),
-		events: (issue.ieee ? db.select().from(events).where(eq(events.ieee, issue.ieee)).orderBy(desc(events.ts), desc(events.id)).limit(50).all() : [])
-			.map((e) => ({ ...e, label: EVENT_KINDS[e.kind as keyof typeof EVENT_KINDS] ?? e.kind.replaceAll('_', ' ') }))
+		events: issue.ieee ? deviceEvents(db, issue.ieee, 50) : []
 	};
 };
 

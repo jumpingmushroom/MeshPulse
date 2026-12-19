@@ -114,6 +114,17 @@ export type Effect =
 	| { kind: 'health'; ts: number; uptimeSec: number | null; mqttQueued: number | null; devices: Record<string, { leaves: number; addr: number }> }
 	| { kind: 'dirty'; ieee: string };
 
+/** A device with nothing known yet; `fields` overrides the defaults. */
+export function newDevice(ieee: string, fields: Partial<DeviceState> = {}): DeviceState {
+	return {
+		ieee, friendlyName: '', type: 'EndDevice', powerSource: null, model: null, vendor: null, firmware: null,
+		networkAddress: null, availability: null, lastSeenAt: null, removedAt: null, mutedUntil: null, tags: [],
+		ignoreRules: [], typicalGapMs: null, maxVoltage: null, lqi: null, battery: null, voltage: null,
+		batteryLow: null, sampledBattery: null, batteryType: null, batteryCells: null, recentSeen: [], lastSampleAt: null, offlineSince: null,
+		...fields
+	};
+}
+
 export function createState(now: number): AppState {
 	return {
 		devices: new Map(),

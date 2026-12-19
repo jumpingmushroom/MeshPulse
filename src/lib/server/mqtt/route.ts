@@ -1,4 +1,5 @@
-import type { AppState, DeviceState, Effect, EventKind, MqttMsg } from '../types';
+import { newDevice, type AppState, type DeviceState, type Effect, type EventKind, type MqttMsg } from '../types';
+import { hourStart } from '../trends/rollup';
 import { parseRouteError } from './logparse';
 import { normaliseVoltage, parseAvailability, parseJson, parseLastSeen } from './parse';
 
@@ -107,12 +108,7 @@ function onDevices(state: AppState, msg: MqttMsg, base: string, payload: unknown
 		seen.add(ieee);
 		let d = state.devices.get(ieee);
 		if (!d) {
-			d = {
-				ieee, friendlyName: '', type: 'EndDevice', powerSource: null, model: null, vendor: null, firmware: null,
-				networkAddress: null, availability: null, lastSeenAt: null, removedAt: null, mutedUntil: null, tags: [],
-				ignoreRules: [], typicalGapMs: null, maxVoltage: null, lqi: null, battery: null, voltage: null,
-				batteryLow: null, sampledBattery: null, batteryType: null, batteryCells: null, recentSeen: [], lastSampleAt: null, offlineSince: null
-			};
+			d = newDevice(ieee);
 			// register as "new" so a dirty is emitted even if nothing else differs
 			touch(d);
 			state.devices.set(ieee, d);
@@ -256,7 +252,7 @@ function onDevice(
 	// that is Z2M reporting, not device traffic, so it must not read as a storm or teach the baselines
 	const updating = isObj(p.update) && p.update.state === 'updating';
 	if (!msg.retain && !updating) {
-		const k = `${d.ieee}|${msg.ts - (msg.ts % 3_600_000)}`;
+		const k = `${d.ieee}|${hourStart(msg.ts)}`;
 		state.msgCounts.set(k, (state.msgCounts.get(k) ?? 0) + 1);
 		state.minutes.add(d.ieee, msg.ts);
 	}

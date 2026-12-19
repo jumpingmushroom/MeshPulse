@@ -70,6 +70,16 @@ describe('grouping', () => {
 		expect(kinds(h.notes)).not.toContain(`${issueKey('device.rejoin_churn', '0xa')}:open`);
 	});
 
+	it('an open rejoin_churn escalating to critical in the run network.churn opens keeps its escalation', () => {
+		const h = harness({ '0xa': { type: 'EndDevice', friendlyName: 'a', lastSeenAt: T, offlineSince: null } });
+		h.run([f('device.rejoin_churn', '0xa')], T);
+		h.run([f('device.rejoin_churn', '0xa')], T + MIN);
+		h.run([f('network.churn', null), f('device.rejoin_churn', '0xa')], T + 2 * MIN); // parent seen once
+		h.run([f('network.churn', null), f('device.rejoin_churn', '0xa', 'critical')], T + 3 * MIN); // parent opens
+		expect(h.get('device.rejoin_churn', '0xa').parentIssueId).toBeNull();
+		expect(kinds(h.notes)).toContain(`${issueKey('device.rejoin_churn', '0xa')}:escalate`);
+	});
+
 	it('when the rejoin wave ends, quiet children resolve silently and an active one is released once', () => {
 		const devs = { '0xa': { type: 'EndDevice', friendlyName: 'a', lastSeenAt: T, offlineSince: null }, '0xb': { type: 'EndDevice', friendlyName: 'b', lastSeenAt: T, offlineSince: null } };
 		const h = harness(devs);

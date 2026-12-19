@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openDb } from './db';
 import { events } from './db/schema';
-import { queryEvents } from './events-page';
+import { deviceEvents, queryEvents } from './events-page';
 
 const NOW = 100 * 86_400_000;
 const known = new Set(['0xa', '0xb']);
@@ -57,5 +57,14 @@ describe('queryEvents', () => {
 		).all(0).map((r) => (r as { detail: string }).detail).join(' ');
 		expect(plan).toMatch(/events_ts_idx/);
 		expect(plan).not.toMatch(/SCAN events$/);
+	});
+});
+
+describe('deviceEvents', () => {
+	it('returns the newest events for one device with labels', () => {
+		const db = seed(3);
+		db.insert(events).values([{ ts: NOW, ieee: '0xa', kind: 'some_new_kind', detail: {} }, { ts: NOW, ieee: '0xb', kind: 'availability', detail: {} }]).run();
+		const r = deviceEvents(db, '0xa', 2);
+		expect(r.map((e) => e.label)).toEqual(['some new kind', 'Availability']);
 	});
 });

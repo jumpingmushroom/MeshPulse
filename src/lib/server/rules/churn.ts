@@ -31,6 +31,10 @@ export function onePerRejoin(evs: EventRow[]): EventRow[] {
 export const countRejoins = (evs: EventRow[], since: number, kind: string) =>
 	evs.filter((e) => e.ts >= since && e.kind === kind).reduce((n, e) => n + (kind === 'address_changed' ? Number(e.detail.delta) || 1 : 1), 0);
 
+/** Rejoins in `evs` (already `onePerRejoin`) since `since`: a rejoin with a new address shows as both an announce and an address change, so it counts once. */
+export const rejoinCount = (evs: EventRow[], since: number) =>
+	Math.max(countRejoins(evs, since, 'device_announce'), countRejoins(evs, since, 'address_changed'));
+
 /**
  * Announces in a network-wide wave (some netChurnWindowMin window holding them has netChurnDevices+ devices announcing),
  * and the most devices seen in one such window.
@@ -65,8 +69,7 @@ export function rejoinChurn(ctx: RuleContext): Finding[] {
 		const since = now - s.churnWindowH * H;
 		const announces = count(since, 'device_announce');
 		const addressChanges = count(since, 'address_changed');
-		// a rejoin with a new address shows as both an announce and an address change: count it once
-		const last24h = Math.max(count(now - 24 * H, 'device_announce'), count(now - 24 * H, 'address_changed'));
+		const last24h = rejoinCount(evs, now - 24 * H);
 		const bad = ctx.open.has(issueKey('device.rejoin_churn', ieee))
 			? evs.at(-1)!.ts >= now - s.churnClearH * H
 			: announces >= s.churnAnnounce || addressChanges >= s.churnAddrChanges;

@@ -2,6 +2,7 @@ import { issueKey, RULE_DEFAULTS, type Finding, type RuleId } from '../rules/ind
 import type { Settings } from '../settings';
 import type { Severity } from '../types';
 import { isParent, isRouterOffline, parentFor, type Candidate, type DeviceLookup } from './grouping';
+import { RANK } from '../../score';
 
 export interface IssueRow {
 	id: number;
@@ -56,7 +57,6 @@ export interface LifecycleResult {
 	released: number[];
 }
 
-export const RANK: Record<Severity, number> = { info: 0, warning: 1, critical: 2 };
 const GUARD_RULES: readonly string[] = ['bridge.offline', 'monitor.mqtt_lost'];
 
 const RELEASE_SUFFIX: Partial<Record<RuleId, string>> = {
@@ -154,7 +154,8 @@ export function evaluate({ findings, issues, counters, mutedUntil, settings, now
 			if (resolving.has(p.i.id) || (tops.some((t) => t.key === p.key) && !isRouterOffline(p.i.rule, p.i.ieee, device)) || !fresh.length) continue;
 			// an old offline/flapping issue is not part of a new incident
 			const stale = (t: Candidate) => (p.i.rule === 'device.offline' || p.i.rule === 'device.flapping') && p.i.openedAt < t.openedAt - settings.massOfflineWindowMin * 60_000;
-			const parent = parentFor(p.i, fresh.filter((t) => !stale(t)), device, settings, realParent);
+			// this run's severity: a child escalating to critical keeps its own notification
+			const parent = parentFor({ ...p.i, severity: p.severity }, fresh.filter((t) => !stale(t)), device, settings, realParent);
 			if (parent === null) continue;
 			out.parentOf.set(p.key, parent); // retroactive: update only
 			p.kind = null;

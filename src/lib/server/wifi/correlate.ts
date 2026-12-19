@@ -1,7 +1,7 @@
 import { apsNear } from './areas';
 import { issueKey, type Finding, type RuleContext } from '../rules/types';
 
-const MAX_AGE = 15 * 60_000; // spec: only polls from the last 15 min count
+export const MAX_AGE = 15 * 60_000; // spec: only polls from the last 15 min count
 const MAX_LINES = 2;
 const HOUR = 3_600_000;
 const RULES = new Set(['lqi.weak', 'lqi.degrading', 'route.failures', 'device.offline', 'device.flapping', 'network.route_errors', 'network.mass_offline']);

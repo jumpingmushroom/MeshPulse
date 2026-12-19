@@ -109,7 +109,8 @@ export const actions: Actions = {
 		const { db, config } = getRuntime();
 		const { values, url, site, password } = wifiForm(await request.formData());
 		if (url && !URL_RE.test(url)) return fail(400, { section: 'wifi', error: 'The controller URL must look like https://192.168.1.1', wifiValues: values });
-		if (!password && getWifiForm(db).passwordSet && !canKeepPassword(db, { url, site })) return fail(400, { section: 'wifi', error: NEW_CONTROLLER, wifiValues: values });
+		// disabled: a new or blank URL saves and saveWifiConfig drops the stored password
+		if (values.wifiEnabled && !password && getWifiForm(db).passwordSet && !canKeepPassword(db, { url, site })) return fail(400, { section: 'wifi', error: NEW_CONTROLLER, wifiValues: values });
 		if (values.wifiEnabled && (!url || !values.user || (!password.trim() && !canKeepPassword(db, { url, site })))) return fail(400, { section: 'wifi', error: 'Enter the URL, user and password before enabling.', wifiValues: values });
 		saveWifiConfig(db, config.secretKey, { url, site, user: values.user, password });
 		saveSettings(db, { wifiEnabled: values.wifiEnabled });
@@ -196,7 +197,10 @@ export const actions: Actions = {
 		const url = String(form.get('url') ?? '').trim().replace(/\/+$/, '');
 		const typed = String(form.get('token') ?? '').trim();
 		// the stored token is only ever sent to the URL it was saved for
-		const stored = haTokenKept(ch?.config, url) ? decrypt(String(ch!.config!.token), config.secretKey) : '';
+		let stored = '';
+		try {
+			if (haTokenKept(ch?.config, url)) stored = decrypt(String(ch!.config!.token), config.secretKey);
+		} catch { /* SECRET_KEY changed: no stored token, the user re-enters it */ }
 		const t = haTarget(url ? { url, token: typed || stored } : {});
 		if (!t) return fail(400, { section: 'homeassistant', error: isAddon() ? 'Home Assistant is not reachable from the add-on.' : 'Enter the Home Assistant URL and a token first.' });
 		try {

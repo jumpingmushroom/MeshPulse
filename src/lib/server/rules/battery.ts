@@ -80,24 +80,25 @@ const isCoin = (d: DeviceState, s: Settings) => d.powerSource === 'Battery' && d
 /** battery.low's opening condition: the device's flag, the percentage, or a coin cell's voltage. The shopping list uses it too. */
 export function isBatteryLow(d: DeviceState, s: Settings): boolean {
 	const v = isCoin(d, s) ? d.voltage : null;
-	return d.batteryLow === true || (d.battery !== null && d.battery <= batteryLevels(d, s).low) || (v !== null && v <= s.voltageLow);
+	return d.powerSource === 'Battery' && (d.batteryLow === true || (d.battery !== null && d.battery <= batteryLevels(d, s).low) || (v !== null && v <= s.voltageLow));
 }
 
 export function batteryLow(ctx: RuleContext): Finding[] {
 	const s = ctx.settings;
 	const out: Finding[] = [];
 	for (const d of ctx.state.devices.values()) {
+		// as every battery rule: a mains device's battery field cannot be switched off, and resolves an open one
+		if (d.powerSource !== 'Battery') continue;
 		const pct = d.battery;
 		const lv = batteryLevels(d, s);
 		const coin = isCoin(d, s);
 		const v = coin ? d.voltage : null;
-		const causing = d.powerSource === 'Battery' &&
-			(d.batteryLow === true || (pct !== null && pct <= lv.causing) || (v !== null && v <= s.voltageLow))
+		const causing = (d.batteryLow === true || (pct !== null && pct <= lv.causing) || (v !== null && v <= s.voltageLow))
 			? instabilities(ctx, d) : [];
 		const bad = causing.length > 0 || (ctx.open.has(issueKey('battery.low', d.ieee))
 			? d.batteryLow === true || (pct !== null && pct <= lv.clear) || (v !== null && v <= s.voltageClear) ||
 				// nothing known yet (e.g. a row from before battery_low was stored): hold until the device reports
-				(d.powerSource === 'Battery' && d.batteryLow === null && pct === null && d.voltage === null)
+				(d.batteryLow === null && pct === null && d.voltage === null)
 			: isBatteryLow(d, s));
 		if (!bad) continue;
 		const critical = causing.length > 0 || (pct !== null && pct <= lv.critical) || (v !== null && v <= s.voltageCritical);
