@@ -2,7 +2,7 @@ import { and, asc, eq, gte, sql } from 'drizzle-orm';
 import type { Db } from '../db/index';
 import { baselines, channels, events, healthScores, issues, outbox, samplesHourly, settings } from '../db/schema';
 import { isBatteryLow } from '../rules/battery';
-import { countRejoins, onePerRejoin } from '../rules/churn';
+import { onePerRejoin, rejoinCount } from '../rules/churn';
 import type { EventRow } from '../rules/types';
 import type { AppState, EventKind } from '../types';
 import { GREEN } from '../../score';
@@ -60,10 +60,8 @@ export function weeklyDigest(db: Db, state: AppState, now: number): Message {
 		for (const e of evs.filter(pick)) m.set(e.ieee!, [...(m.get(e.ieee!) ?? []), e]);
 		return m;
 	};
-	const churn = [...by((e) => e.kind === 'device_announce' || e.kind === 'address_changed')].map(([ieee, es]) => {
-		const rejoins = onePerRejoin(es); // a rejoin with a new address shows as both: count it once
-		return [ieee, Math.max(countRejoins(rejoins, 0, 'device_announce'), countRejoins(rejoins, 0, 'address_changed'))] as const;
-	}).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]); // one announce is normal after a battery swap
+	const churn = [...by((e) => e.kind === 'device_announce' || e.kind === 'address_changed')]
+		.map(([ieee, es]) => [ieee, rejoinCount(onePerRejoin(es), 0)] as const).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]); // one announce is normal after a battery swap
 	if (churn.length) fields.push({ name: 'Most rejoins (7 days)', value: list(churn.map(([i, n]) => `${name(i)}: ${n}`)) });
 
 	const fails = [...by((e) => e.kind === 'route_error' && e.detail.kind === 'command_failed')].map(([i, es]) => [i, es.length] as const).sort((a, b) => b[1] - a[1]);

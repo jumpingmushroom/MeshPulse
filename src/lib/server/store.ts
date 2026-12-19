@@ -1,7 +1,7 @@
 import { desc, eq } from 'drizzle-orm';
 import type { Db } from './db';
 import { devices, events, healthSamples, samples } from './db/schema';
-import type { AppState, DeviceState, Effect } from './types';
+import { newDevice, type AppState, type DeviceState, type Effect } from './types';
 import { FOREVER } from '../views';
 
 // DeviceState.tags is string[]; the column is a { tag: true } object.
@@ -12,8 +12,7 @@ const tagsFromDb = (t: Record<string, boolean | undefined> | null) =>
 export function loadDevices(db: Db, state: AppState): void {
 	for (const r of db.select().from(devices).all()) {
 		const s = db.select().from(samples).where(eq(samples.ieee, r.ieee)).orderBy(desc(samples.ts)).limit(1).get();
-		const d: DeviceState = {
-			ieee: r.ieee,
+		const d = newDevice(r.ieee, {
 			friendlyName: r.friendlyName ?? r.ieee,
 			type: (r.type as DeviceState['type']) ?? 'EndDevice',
 			powerSource: r.powerSource,
@@ -36,10 +35,8 @@ export function loadDevices(db: Db, state: AppState): void {
 			sampledBattery: s?.battery ?? null,
 			batteryType: r.batteryType,
 			batteryCells: r.batteryCells,
-			recentSeen: [],
-			lastSampleAt: s?.ts ?? null,
-			offlineSince: null
-		};
+			lastSampleAt: s?.ts ?? null
+		});
 		state.devices.set(d.ieee, d);
 		if (d.removedAt === null) state.byName.set(d.friendlyName, d.ieee);
 	}

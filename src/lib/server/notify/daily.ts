@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '../db/index';
 import { channels, issues, outbox, settings } from '../db/schema';
 import { due } from '../active/schedule';
-import { RANK } from '../issues/lifecycle';
+import { RANK } from '../../score';
 import { RULE_DEFAULTS, type RuleId } from '../rules/index';
 import { setSetting, type Settings } from '../settings';
 import type { AppState, Severity } from '../types';

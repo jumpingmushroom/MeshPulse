@@ -6,6 +6,7 @@ import { buildSeries, summarise } from '../lib/chart';
 import { networkScore } from '../lib/score';
 import { getSettings } from '../lib/server/settings';
 import { loadWifiSnapshot } from '../lib/server/wifi/snapshot';
+import { MAX_AGE } from '../lib/server/wifi/correlate';
 import { networkMsgPerMin } from '../lib/server/trends/rollup';
 import { isAddon } from '../lib/server/addon';
 import { batteriesDue, banner, watched, counters, setupNotice, learning, peakQuiet, formatDuration, sortIssues, wifiApName } from '../lib/views';
@@ -31,7 +32,7 @@ export const load: PageServerLoad = () => {
 	const w = state.wifi;
 	const wifiSnap = getSettings(db).wifiEnabled ? loadWifiSnapshot(db, state, now) : null;
 	// never "No overlap" without current data, and no overlap judgement while the Zigbee channel is unknown
-	const wifiState = !wifiSnap ? null : w.failures > 0 ? 'failed' : w.lastOkAt === null ? 'none' : now - w.lastOkAt > 15 * 60_000 ? 'stale'
+	const wifiState = !wifiSnap ? null : w.failures > 0 ? 'failed' : w.lastOkAt === null ? 'none' : now - w.lastOkAt > MAX_AGE ? 'stale'
 		: wifiSnap.zigbeeChannel === null ? 'unknown' : 'ok';
 	return {
 		wifi: wifiSnap && { state: wifiState!, zigbeeChannel: wifiSnap.zigbeeChannel, overlap: wifiSnap.aps.filter((a) => a.overlaps).length },

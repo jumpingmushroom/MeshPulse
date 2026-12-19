@@ -95,3 +95,8 @@ it('getSettings returns only known keys, never raw rows like wifiConfig', () => 
 	expect(out).not.toContain('weeklyDigestWeek');
 	expect(Object.keys(getSettings(db)).sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
 });
+
+it.each([['stormSustainMin'], ['stormClearMin'], ['dominantWindowMin'], ['dominantClearMin']])('%s above 60 min (the minute counters) is an error on that field', (key) => {
+	expect(parseSettingsForm(form({ [key]: '61' }))).toMatchObject({ errors: [{ field: key, message: 'Storm and dominant windows can be at most 60 minutes' }] });
+	expect(parseSettingsForm(form({ [key]: '60' }))).toHaveProperty('settings');
+});

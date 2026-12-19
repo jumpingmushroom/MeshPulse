@@ -44,6 +44,8 @@ describe('battery.low', () => {
 		expect(run(HALL, { maxVoltage: 0.23, voltage: 0.23 })).toEqual([]);
 		expect(run(HALL, { maxVoltage: 0.23, voltage: 0.23 }, true)).toEqual([]);
 		expect(run(HALL, { maxVoltage: 0.23 }, true)).toEqual([]); // an old false issue resolves
+		expect(run(HALL, { battery: 20, batteryLow: true })).toEqual([]);
+		expect(run(HALL, { battery: 20, batteryLow: true }, true)).toEqual([]);
 	});
 
 	it('when open, holds while nothing is known yet (after a restart)', () => {
@@ -322,4 +324,5 @@ describe('isBatteryLow (the shopping list uses the rule condition)', () => {
 		expect(isBatteryLow(d({ maxVoltage: null, voltage: null, batteryLow: true }), DEFAULT_SETTINGS)).toBe(true);
 		expect(isBatteryLow(d({ maxVoltage: null, voltage: null, battery: 30, tags: ['rechargeable'] }), DEFAULT_SETTINGS)).toBe(false);
 	});
+	it('a mains device is never low', () => expect(isBatteryLow(d({ powerSource: 'Mains (single phase)', battery: 20, batteryLow: true }), DEFAULT_SETTINGS)).toBe(false));
 });

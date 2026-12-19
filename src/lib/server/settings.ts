@@ -151,6 +151,7 @@ export function parseSettingsForm(form: FormData): { settings: Settings } | { er
 		else out[key] = raw;
 	}
 	const v = out as Settings;
+	const longWindow = (['stormSustainMin', 'stormClearMin', 'dominantWindowMin', 'dominantClearMin'] as const).find((k) => v[k] > 60);
 	// each check reports on its first field
 	const order: [boolean, keyof Settings, string][] = [
 		[v.batteryCriticalPct < v.batteryLowPct && v.batteryLowPct < v.batteryClearPct, 'batteryCriticalPct', 'Battery thresholds must be critical < low < OK again'],
@@ -175,7 +176,7 @@ export function parseSettingsForm(form: FormData): { settings: Settings } | { er
 		[v.wifiClearPct < v.wifiBusyPct, 'wifiClearPct', 'Wi-Fi must clear below the busy percentage that raises it'],
 		[v.dominantClearPct < v.dominantPct, 'dominantClearPct', 'Dominant device must clear below the share that raises it'],
 		// minute counters keep the last 60 minutes
-		[Math.max(v.stormSustainMin, v.stormClearMin, v.dominantWindowMin, v.dominantClearMin) <= 60, 'stormSustainMin', 'Storm and dominant windows can be at most 60 minutes']
+		[longWindow === undefined, longWindow ?? 'stormSustainMin', 'Storm and dominant windows can be at most 60 minutes']
 	];
 	for (const [ok, field, message] of order) if (!ok && !errors.some((e) => e.field === field)) errors.push({ field, message });
 	return errors.length ? { error: errors[0].message, errors } : { settings: v };

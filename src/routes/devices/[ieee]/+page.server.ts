@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { and, count, desc, eq, ne } from 'drizzle-orm';
-import { EVENT_KINDS } from '../../../lib/server/events-page';
+import { deviceEvents } from '../../../lib/server/events-page';
 import { deviceScore } from '../../../lib/score';
 import { latestParents, parentChanged } from '../../../lib/server/active/parents';
 import { deviceCharts, type Range } from '../../../lib/server/device-history';
@@ -9,6 +9,7 @@ import { getRuntime } from '../../../lib/server/runtime';
 import { getSettings } from '../../../lib/server/settings';
 import { apsNear, areaOf } from '../../../lib/server/wifi/areas';
 import { loadWifiSnapshot } from '../../../lib/server/wifi/snapshot';
+import { MAX_AGE } from '../../../lib/server/wifi/correlate';
 import { setBatteryType, setIgnoredRule, setTag } from '../../../lib/server/store';
 import { muteDevice } from '../../../lib/server/mute';
 import { canIgnore, rulesFor } from '../../../lib/server/rules/index';
@@ -48,7 +49,7 @@ export const load: PageServerLoad = ({ params, url }) => {
 	const routed = scan && d.type === 'Router' ? [...scan.parents.values()].filter((v) => v.parent === d.ieee).length : null;
 
 	const mine = areaOf(d.friendlyName, db.select().from(wifiAreas).all());
-	const recent = state.wifi.lastOkAt !== null && t1 - state.wifi.lastOkAt <= 15 * 60_000; // same rule as correlate.ts
+	const recent = state.wifi.lastOkAt !== null && t1 - state.wifi.lastOkAt <= MAX_AGE; // same window as correlate.ts
 	const nearbyWifi = settings.wifiEnabled
 		? apsNear(loadWifiSnapshot(db, state, t1).aps.filter((a) => a.channel !== null), mine)
 			.map((a) => ({ mac: a.mac, name: a.name, channel: a.channel!, overlaps: a.overlaps, busy: recent && a.cuTotal !== null ? Math.round(a.cuTotal) : null }))
@@ -71,28 +72,21 @@ export const load: PageServerLoad = ({ params, url }) => {
 		issues: openIssues,
 		score: deviceScore(openIssues),
 		eventCount: db.select({ n: count() }).from(events).where(eq(events.ieee, d.ieee)).get()?.n ?? 0,
-		events: db.select().from(events).where(eq(events.ieee, d.ieee)).orderBy(desc(events.ts), desc(events.id)).limit(10).all()
-			.map((e) => ({ ...e, label: EVENT_KINDS[e.kind as keyof typeof EVENT_KINDS] ?? e.kind.replaceAll('_', ' ') }))
+		events: deviceEvents(db, d.ieee, 10)
 	};
+};
+
+const tagAction = (tag: 'ignore' | 'chatty' | 'rechargeable') => async ({ params, request }: { params: { ieee: string }; request: Request }) => {
+	const { db, state } = getRuntime();
+	const on = (await request.formData()).get('on') === '1';
+	setTag(db, state, getDevice(params.ieee).ieee, tag, on);
 };
 
 export const actions: Actions = {
 	mute: ({ params, request }) => muteDevice(getDevice(params.ieee), request),
-	ignore: async ({ params, request }) => {
-		const { db, state } = getRuntime();
-		const on = (await request.formData()).get('on') === '1';
-		setTag(db, state, getDevice(params.ieee).ieee, 'ignore', on);
-	},
-	chatty: async ({ params, request }) => {
-		const { db, state } = getRuntime();
-		const on = (await request.formData()).get('on') === '1';
-		setTag(db, state, getDevice(params.ieee).ieee, 'chatty', on);
-	},
-	rechargeable: async ({ params, request }) => {
-		const { db, state } = getRuntime();
-		const on = (await request.formData()).get('on') === '1';
-		setTag(db, state, getDevice(params.ieee).ieee, 'rechargeable', on);
-	},
+	ignore: tagAction('ignore'),
+	chatty: tagAction('chatty'),
+	rechargeable: tagAction('rechargeable'),
 	batteryType: async ({ params, request }) => {
 		const { db, state } = getRuntime();
 		const d = getDevice(params.ieee);
