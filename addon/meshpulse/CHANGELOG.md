@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2
+
+- Low battery is only reported for battery-powered devices. A mains device that reports a battery level no longer gets a low-battery issue that cannot be turned off.
+- A device that turns critical while a network-wide rejoin wave opens now gets its own notification, instead of being folded silently into the wave.
+- With Wi-Fi disabled, the UniFi controller can be cleared or changed without typing its password again.
+- Loading Home Assistant notify services after the secret key changes shows "enter a token" instead of a server error.
+- The settings error for storm and dominant windows points at the field that is over 60 minutes.
+
 ## 0.5.1
 
 - Fewer notifications:
